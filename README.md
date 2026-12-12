@@ -1,4 +1,13 @@
-# video-tools MCP server
+---
+title: video-tools MCP
+emoji: 🎬
+colorFrom: indigo
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: MCP server for Egyptian-Arabic video captions, narration and cuts
+---
 
 An MCP server for Manus that exposes the CPU-only, 512 MB-safe part of the video toolkit.
 Streamable HTTP at `/mcp`, output files served at `/files/<job>/<name>`, bearer-token auth.
@@ -19,13 +28,13 @@ Measured on the 1-core box by running the real server and calling every tool thr
 | `upscale_image` | 2x/3x/4x lanczos upscale with a light unsharp | 0.2 s | 169 MB |
 | `download_video` | download a link to mp4 (yt-dlp) | 2.7 s | 191 MB |
 
-Heaviest call is 262 MB, so a 512 MB instance has room to breathe.
+Heaviest call is 262 MB, which fits any free instance type.
 
 ## What is deliberately not here, and why
 
 Every one of these was measured on the same box; the number is the peak RSS of the actual job.
 
-| left out | measured | why it cannot ship in 512 MB |
+| left out | measured | why it cannot ship on a free instance |
 |---|---|---|
 | WhisperX / faster-whisper | 1.65 GB | torch + alignment model. Captions therefore take their words from the script you pass in, which is the right approach for Egyptian dialect anyway. |
 | pyannote diarization | 1.6 GB + gated models | needs a Hugging Face token and accepted model terms, and a narrator working alone does not need it. |
@@ -35,18 +44,18 @@ Every one of these was measured on the same box; the number is the peak RSS of t
 | DeepFilterNet denoise | 0.41 GB | fits on paper, but it pulls torch into the image for one tool; not worth 800 MB of image size. |
 | rembg `u2net` cut-out | **512 MB for inference alone** | available as `backend="u2net"` but refused unless `MCP_ALLOW_HEAVY=1`, because on a 512 MB instance it would be killed mid-call. The default `grabcut` backend is classical and honest about its limits: good on a centred subject, keeps stray patches, can eat into hair. |
 
-## Deploy on Render
+## Deploy on Hugging Face Spaces
 
-1. Put these files in a repo (the `fonts/` folder must contain `NotoSansArabic-Regular.ttf`;
-   it is the font every caption was tested with, and libass needs a font that shapes Arabic).
-2. Push to GitHub.
-3. Render dashboard: New → Blueprint, point it at the repo. `render.yaml` creates one Docker
-   web service on the free plan with a generated `MCP_TOKEN`.
-   Or New → Web Service → Runtime: Docker → Plan: Free, then add the two env vars by hand.
-4. After the first deploy, copy the service URL into `MCP_PUBLIC_URL` (e.g.
-   `https://video-tools-mcp.onrender.com`) and redeploy. Output links are built from it.
+1. Put these files in a Docker Space (this repo's `README.md` already carries the
+   `sdk: docker` / `app_port: 7860` frontmatter the Space needs).
+2. The container listens on `$PORT`, which defaults to 7860.
+3. Set the Space **secrets** (Settings → Variables and secrets):
+   `MCP_TOKEN` (the bearer token every request must carry) and, after the first build,
+   `MCP_PUBLIC_URL` (the Space's own `https://<owner>-<space>.hf.space` origin, used to
+   build output file links).
+4. Restart the Space after changing either value.
 5. Check it: `curl -H "Authorization: Bearer $MCP_TOKEN" https://<host>/mcp` should answer
-   with an MCP error about the request body, not a 401 or a 502.
+   with an MCP error about the request body, not a 401.
 
 Environment variables:
 
@@ -54,7 +63,7 @@ Environment variables:
 |---|---|
 | `MCP_TOKEN` | bearer token every request must carry. Unset means no auth, which is fine only for local runs. |
 | `MCP_PUBLIC_URL` | the public https origin used to build file links |
-| `MCP_WORKDIR` | working directory, `/data` in the image |
+| `MCP_WORKDIR` | working directory, `/tmp/mcp-video` in the image |
 | `MCP_FONTS_DIR` | where the Arabic font lives, `/app/fonts` in the image |
 | `MCP_ALLOW_HEAVY` | set to 1 only on a 1 GB+ instance to unlock the u2net cut-out |
 | `MCP_MAX_INPUT_MB`, `MCP_MAX_DOWNLOAD_MB` | input size caps, 40 and 120 by default |
@@ -72,12 +81,11 @@ Manus supports custom MCP servers: add one with the URL `https://<host>/mcp` and
   approved one.
 - **YouTube downloads will fail from a hosted instance.** yt-dlp refuses datacentre IPs with
   "sign in to confirm you're not a bot" unless cookies are supplied. Direct file URLs work.
-- **The free plan sleeps after 15 minutes idle** and takes about a minute to wake, so the first
-  call after a quiet period will be slow.
-- **Files are ephemeral.** Outputs live in `/data/out` and vanish when the instance restarts.
-  Download what you need; nothing is kept.
-- **One worker.** Requests are handled one at a time on 0.1 CPU; a 60 s video with captions is
-  a minute of work, not a second.
+- **A free Space sleeps after a period of inactivity** and wakes on the next request, so the
+  first call after a quiet spell is slow (it can take up to a minute to answer).
+- **Files are ephemeral.** Outputs live in `/tmp/mcp-video/out` and vanish when the Space
+  restarts or rebuilds. Download what you need; nothing is kept.
+- **One worker.** A 60 s video with captions is a minute of work, not a second.
 
 ## Run it locally
 

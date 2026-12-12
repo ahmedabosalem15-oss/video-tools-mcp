@@ -3,9 +3,9 @@ FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    MCP_WORKDIR=/data \
+    MCP_WORKDIR=/tmp/mcp-video \
     MCP_FONTS_DIR=/app/fonts \
-    PORT=8000
+    PORT=7860
 
 # ffmpeg (with libass for Arabic captions) + a font package that ships Noto Sans Arabic
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -25,8 +25,9 @@ RUN pip install --no-cache-dir -r requirements.txt \
 COPY fonts/ /app/fonts/
 
 COPY server.py .
-RUN mkdir -p /data/out
+# /tmp is writable for any uid, so the server works whether the platform runs us as root or 1000.
+RUN mkdir -p /tmp/mcp-video/out && chmod -R 777 /tmp/mcp-video
 
-EXPOSE 8000
-# Render injects $PORT; the shell form is required so the variable is expanded.
-CMD uvicorn server:app --host 0.0.0.0 --port ${PORT:-8000} --timeout-keep-alive 75
+EXPOSE 7860
+# The platform injects $PORT; the shell form is required so the variable is expanded.
+CMD uvicorn server:app --host 0.0.0.0 --port ${PORT:-7860} --timeout-keep-alive 75
