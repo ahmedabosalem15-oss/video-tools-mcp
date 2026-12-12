@@ -1,0 +1,5 @@
+evidence/
+.venv/
+__pycache__/
+.mcp_token
+*_check.py

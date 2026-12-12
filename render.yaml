@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: video-tools-mcp
+    runtime: docker
+    plan: free            # 512 MB / 0.1 CPU. Leave this line out and Render picks the paid plan.
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: MCP_TOKEN
+        generateValue: true      # Render generates a long random secret for you
+      - key: MCP_PUBLIC_URL
+        value: https://video-tools-mcp.onrender.com   # replace with the URL Render assigns
+      - key: MCP_WORKDIR
+        value: /data

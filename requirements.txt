@@ -1,0 +1,12 @@
+mcp==1.30.0
+uvicorn==0.54.0
+starlette==1.7.0
+edge-tts==7.4.2
+ffmpeg-normalize==1.46.2
+yt-dlp==2026.10.21
+numpy==1.26.4
+av==17.1.0
+opencv-python-headless==4.10.0.84
+# auto-editor is installed separately in the Dockerfile with --no-deps (its ae-ffmpeg pin
+# has no wheel for this platform); its real dependencies are numpy, av, pillow and tqdm.
+pillow
